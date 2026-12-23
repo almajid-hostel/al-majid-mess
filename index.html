@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>আল মজিদ ছাত্রাবাস — মিল ড্যাশবোর্ড</title>
+  <style>
+    body{font-family:system-ui,sans-serif;max-width:680px;margin:20px auto;padding:0 14px;background:#f6f7f9;color:#111}
+    .card{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+    .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    .stat{background:#f1f5f9;padding:12px;border-radius:10px}
+    .stat b{display:block;font-size:20px;margin-top:4px}
+    button,input{padding:10px 12px;border-radius:8px;border:1px solid #cbd5e1;font-size:15px}
+    button{background:#0f766e;color:#fff;border:none;cursor:pointer}
+    button.off{background:#b91c1c}
+    .msg{border-bottom:1px solid #e2e8f0;padding:8px 0;font-size:14px}
+    .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>আল মজিদ ছাত্রাবাস</h2>
+    <div id="loginBox" class="row">
+      <input id="memberId" placeholder="ID (যেমন: M01)" style="width:120px" />
+      <input id="pin" type="password" placeholder="PIN" style="width:110px" />
+      <button onclick="login()">ঢুকুন</button>
+    </div>
+    <div id="userInfo" style="display:none;margin-top:8px"></div>
+  </div>
+
+  <div class="card" id="dash" style="display:none">
+    <h3>আজকের ড্যাশবোর্ড</h3>
+    <div class="grid">
+      <div class="stat">আমার মিল<b id="myStatus">-</b></div>
+      <div class="stat">আজ মিল অফ<b id="offCount">-</b></div>
+      <div class="stat">মিল রেট<b id="mealRate">-</b></div>
+      <div class="stat">আমার ব্যালেন্স<b id="balance">-</b></div>
+    </div>
+    <div class="row">
+      <button onclick="setMeal('ON')">মিল ON করুন</button>
+      <button class="off" onclick="setMeal('OFF')">মিল OFF করুন</button>
+    </div>
+  </div>
+
+  <div class="card" id="chatBox" style="display:none">
+    <h3>গ্রুপ মেসেজ</h3>
+    <div id="messages"></div>
+    <div class="row">
+      <input id="msgText" placeholder="আজকের মিল বা নোট লিখুন..." style="flex:1" />
+      <button onclick="sendMsg()">পাঠান</button>
+    </div>
+  </div>
+
+<script>
+const API_URL = "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL";
+let session = null;
+
+async function api(payload){
+  const res = await fetch(API_URL, { method:"POST", body: JSON.stringify(payload) });
+  return res.json();
+}
+
+async function login(){
+  const memberId = document.getElementById("memberId").value.trim();
+  const pin = document.getElementById("pin").value.trim();
+  const data = await api({ action:"login", memberId, pin });
+  if(!data.ok){ alert(data.error || "লগইন ব্যর্থ"); return; }
+  session = { memberId, pin, name: data.name };
+  document.getElementById("loginBox").style.display = "none";
+  document.getElementById("userInfo").style.display = "block";
+  document.getElementById("userInfo").textContent = "স্বাগতম, " + data.name;
+  document.getElementById("dash").style.display = "block";
+  document.getElementById("chatBox").style.display = "block";
+  refresh();
+}
+
+async function refresh(){
+  const data = await api({ action:"dashboard", ...session });
+  if(!data.ok) return;
+  document.getElementById("myStatus").textContent = data.myStatus;
+  document.getElementById("offCount").textContent = data.offCount + " জন";
+  document.getElementById("mealRate").textContent = data.mealRate + " ৳";
+  document.getElementById("balance").textContent = data.balance + " ৳";
+  const box = document.getElementById("messages");
+  box.innerHTML = (data.messages || []).map(m =>
+    `<div class="msg"><b>${m.name}:</b> ${m.text}</div>`
+  ).join("") || "<div class='msg'>এখনো কোনো মেসেজ নেই।</div>";
+}
+
+async function setMeal(status){
+  const data = await api({ action:"setMeal", ...session, status });
+  if(!data.ok){ alert(data.error || "আপডেট হয়নি"); return; }
+  refresh();
+}
+
+async function sendMsg(){
+  const el = document.getElementById("msgText");
+  const text = el.value.trim();
+  if(!text) return;
+  const data = await api({ action:"sendMsg", ...session, text });
+  if(data.ok){ el.value = ""; refresh(); }
+}
+</script>
+</body>
+</html>
